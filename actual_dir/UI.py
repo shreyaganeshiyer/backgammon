@@ -1,66 +1,75 @@
 from types import SimpleNamespace
 import pygame
-import gameL_2 as bg
+from state import GameState, initialize_board
+from dice import opening_roll, start_turn
+from rules import apply_turn, apply_unchecked, legal_turns
+from scoring import get_game_result, get_winner
 
-# ---------------------------------------------------------------- layout
-WIDTH, HEIGHT = 1000, 700
-MARGIN = 28
-FRAME_PAD = 18
-POINT_W, POINT_H = 52, 232
-BAR_W = 56
-GAP = 44                       # space between the two halves of the board
-CHECKER_R = 21
-MAX_SHOWN = 5                  # checkers drawn before a count badge replaces them
+MAX_SHOWN = 5
 
-BOARD_X, BOARD_Y = MARGIN, MARGIN
-BOARD_W = 12 * POINT_W + BAR_W + 2 * FRAME_PAD
-BOARD_H = 2 * POINT_H + GAP + 2 * FRAME_PAD
-LEFT = BOARD_X + FRAME_PAD
-TOP = BOARD_Y + FRAME_PAD
-BOTTOM_TOP = TOP + POINT_H + GAP
-BAR_X = LEFT + 6 * POINT_W
-BAR_RECT = pygame.Rect(BAR_X, TOP, BAR_W, 2 * POINT_H + GAP)
-
-PANEL_X = BOARD_X + BOARD_W + 24
-PANEL_W = WIDTH - PANEL_X - MARGIN
-CARD_RECTS = {
-    1: pygame.Rect(PANEL_X, 84, PANEL_W, 70),
-    -1: pygame.Rect(PANEL_X, 166, PANEL_W, 70),
+LAYOUT = SimpleNamespace(
+    width=1000,
+    height=700,
+    margin=28,
+    frame_pad=18,
+    point_w=52,
+    point_h=232,
+    bar_w=56,
+    gap=44,
+    checker_r=21,
+    dice_y=340,
+)
+LAYOUT.board_x = LAYOUT.margin
+LAYOUT.board_y = LAYOUT.margin
+LAYOUT.board_w = 12 * LAYOUT.point_w + LAYOUT.bar_w + 2 * LAYOUT.frame_pad
+LAYOUT.board_h = 2 * LAYOUT.point_h + LAYOUT.gap + 2 * LAYOUT.frame_pad
+LAYOUT.left = LAYOUT.board_x + LAYOUT.frame_pad
+LAYOUT.top = LAYOUT.board_y + LAYOUT.frame_pad
+LAYOUT.bottom_top = LAYOUT.top + LAYOUT.point_h + LAYOUT.gap
+LAYOUT.bar_x = LAYOUT.left + 6 * LAYOUT.point_w
+LAYOUT.bar_rect = pygame.Rect(
+    LAYOUT.bar_x, LAYOUT.top, LAYOUT.bar_w, 2 * LAYOUT.point_h + LAYOUT.gap
+)
+LAYOUT.panel_x = LAYOUT.board_x + LAYOUT.board_w + 24
+LAYOUT.panel_w = LAYOUT.width - LAYOUT.panel_x - LAYOUT.margin
+LAYOUT.card_rects = {
+    1: pygame.Rect(LAYOUT.panel_x, 84, LAYOUT.panel_w, 70),
+    -1: pygame.Rect(LAYOUT.panel_x, 166, LAYOUT.panel_w, 70),
 }
-OFF_RECT = pygame.Rect(PANEL_X, 250, PANEL_W, 64)
-DICE_Y = 340
-BUTTON_RECTS = {
-    "roll": pygame.Rect(PANEL_X, 426, PANEL_W, 40),
-    "pass": pygame.Rect(PANEL_X, 474, PANEL_W, 40),
-    "undo": pygame.Rect(PANEL_X, 522, PANEL_W, 40),
+LAYOUT.off_rect = pygame.Rect(LAYOUT.panel_x, 250, LAYOUT.panel_w, 64)
+LAYOUT.button_rects = {
+    "roll": pygame.Rect(LAYOUT.panel_x, 426, LAYOUT.panel_w, 40),
+    "pass": pygame.Rect(LAYOUT.panel_x, 474, LAYOUT.panel_w, 40),
+    "undo": pygame.Rect(LAYOUT.panel_x, 522, LAYOUT.panel_w, 40),
 }
-MESSAGE_RECT = pygame.Rect(PANEL_X, 580, PANEL_W, 72)
+LAYOUT.message_rect = pygame.Rect(LAYOUT.panel_x, 580, LAYOUT.panel_w, 72)
 
-BG = (20, 22, 28)
-FRAME = (88, 54, 32)
-FELT = (30, 88, 60)
-BAR_COLOUR = (22, 62, 42)
-POINT_A = (150, 74, 46)
-POINT_B = (214, 182, 130)
-IVORY = (246, 240, 226)
-IVORY_EDGE = (176, 164, 142)
-IVORY_SHINE = (255, 255, 255)
-EBONY = (42, 40, 46)
-EBONY_EDGE = (12, 12, 14)
-EBONY_SHINE = (100, 98, 108)
-SHADOW = (12, 14, 12)
-GOLD = (245, 200, 60)
-TEXT = (236, 236, 240)
-MUTED = (140, 146, 162)
-CARD = (34, 37, 46)
-BUTTON = (62, 70, 90)
-BUTTON_HOVER = (84, 96, 122)
-BUTTON_OFF = (44, 48, 58)
-DIE_BG = (250, 248, 242)
-DIE_DIM = (120, 116, 110)
-DIE_PIP = (30, 30, 34)
+PALETTE = SimpleNamespace(
+    bg=(20, 22, 28),
+    frame=(88, 54, 32),
+    felt=(30, 88, 60),
+    bar=(22, 62, 42),
+    point_a=(150, 74, 46),
+    point_b=(214, 182, 130),
+    ivory=(246, 240, 226),
+    ivory_edge=(176, 164, 142),
+    ivory_shine=(255, 255, 255),
+    ebony=(42, 40, 46),
+    ebony_edge=(12, 12, 14),
+    ebony_shine=(100, 98, 108),
+    shadow=(12, 14, 12),
+    gold=(245, 200, 60),
+    text=(236, 236, 240),
+    muted=(140, 146, 162),
+    card=(34, 37, 46),
+    button=(62, 70, 90),
+    button_hover=(84, 96, 122),
+    button_off=(44, 48, 58),
+    die_bg=(250, 248, 242),
+    die_dim=(120, 116, 110),
+    die_pip=(30, 30, 34),
+)
 
-# Pip positions on a 4x4 grid for each die face
 PIPS = {
     1: [(2, 2)],
     2: [(1, 1), (3, 3)],
@@ -71,8 +80,8 @@ PIPS = {
 }
 
 
+# ---------------------------------------------------------------- geometry & helpers
 def column_of(index):
-    """Column 0..11 from the left, and whether the point is in the top half."""
     if index >= 12:
         return index - 12, True
     return 11 - index, False
@@ -80,23 +89,20 @@ def column_of(index):
 
 def point_rect(index):
     col, top = column_of(index)
-    x = LEFT + col * POINT_W + (BAR_W if col >= 6 else 0)
-    y = TOP if top else BOTTOM_TOP
-    return pygame.Rect(x, y, POINT_W, POINT_H)
+    x = LAYOUT.left + col * LAYOUT.point_w + (LAYOUT.bar_w if col >= 6 else 0)
+    y = LAYOUT.top if top else LAYOUT.bottom_top
+    return pygame.Rect(x, y, LAYOUT.point_w, LAYOUT.point_h)
 
 
 def slot_center(rect, top, slot):
-    """Centre of the checker in position ``slot`` counting from the board edge."""
-    offset = CHECKER_R + 2 * CHECKER_R * slot
-    x = rect.centerx
-    return (x, rect.top + offset) if top else (x, rect.bottom - offset)
+    offset = LAYOUT.checker_r + 2 * LAYOUT.checker_r * slot
+    return (rect.centerx, rect.top + offset) if top else (rect.centerx, rect.bottom - offset)
 
 
 def target_at(pos):
-    """'bar', 'off', a point index, or None for empty space."""
-    if OFF_RECT.collidepoint(pos):
+    if LAYOUT.off_rect.collidepoint(pos):
         return "off"
-    if BAR_RECT.collidepoint(pos):
+    if LAYOUT.bar_rect.collidepoint(pos):
         return "bar"
     for index in range(24):
         if point_rect(index).collidepoint(pos):
@@ -104,24 +110,29 @@ def target_at(pos):
     return None
 
 
-# ---------------------------------------------------------------- drawing helpers
-def draw_checker(surface, center, sign, radius=CHECKER_R):
+def draw_label(surface, font, text, pos, colour=PALETTE.text, center=False):
+    rendered = font.render(text, True, colour)
+    rect = rendered.get_rect(center=pos) if center else rendered.get_rect(topleft=pos)
+    surface.blit(rendered, rect)
+
+
+def draw_panel_box(surface, rect, border_colour=None, radius=12):
+    pygame.draw.rect(surface, PALETTE.card, rect, border_radius=radius)
+    if border_colour:
+        pygame.draw.rect(surface, border_colour, rect, 2, border_radius=radius)
+
+
+def draw_checker(surface, center, sign, radius=LAYOUT.checker_r):
     x, y = center
-    if sign > 0:
-        base, edge, shine = IVORY, IVORY_EDGE, IVORY_SHINE
-    else:
-        base, edge, shine = EBONY, EBONY_EDGE, EBONY_SHINE
-    pygame.draw.circle(surface, SHADOW, (x + 2, y + 3), radius)
+    base, edge, shine = (
+        (PALETTE.ivory, PALETTE.ivory_edge, PALETTE.ivory_shine)
+        if sign > 0
+        else (PALETTE.ebony, PALETTE.ebony_edge, PALETTE.ebony_shine)
+    )
+    pygame.draw.circle(surface, PALETTE.shadow, (x + 2, y + 3), radius)
     pygame.draw.circle(surface, base, (x, y), radius)
     pygame.draw.circle(surface, edge, (x, y), radius, 2)
     pygame.draw.circle(surface, shine, (x - radius // 3, y - radius // 3), radius // 3)
-
-
-def draw_badge(surface, fonts, center, count):
-    label = fonts.small.render(str(count), True, BG)
-    pill = label.get_rect(center=center).inflate(14, 6)
-    pygame.draw.rect(surface, GOLD, pill, border_radius=8)
-    surface.blit(label, label.get_rect(center=center))
 
 
 def draw_stack(surface, fonts, rect, top, value):
@@ -132,11 +143,14 @@ def draw_stack(surface, fonts, rect, top, value):
     for slot in range(min(count, MAX_SHOWN)):
         draw_checker(surface, slot_center(rect, top, slot), sign)
     if count > MAX_SHOWN:
-        draw_badge(surface, fonts, slot_center(rect, top, MAX_SHOWN - 1), count)
+        center = slot_center(rect, top, MAX_SHOWN - 1)
+        label = fonts.small.render(str(count), True, PALETTE.bg)
+        pygame.draw.rect(surface, PALETTE.gold, label.get_rect(center=center).inflate(14, 6), border_radius=8)
+        draw_label(surface, fonts.small, str(count), center, PALETTE.bg, center=True)
 
 
-def draw_ring(surface, center, colour=GOLD):
-    pygame.draw.circle(surface, colour, center, CHECKER_R + 3, 3)
+def draw_ring(surface, center, colour=PALETTE.gold):
+    pygame.draw.circle(surface, colour, center, LAYOUT.checker_r + 3, 3)
 
 
 def wrap(text, font, width):
@@ -163,7 +177,6 @@ def pip_count(board, sign):
 
 
 def dice_active(rolled, remaining):
-    """For each rolled die: True if still available this turn, False if already used."""
     left = list(remaining)
     states = []
     for die in rolled:
@@ -175,102 +188,93 @@ def dice_active(rolled, remaining):
     return states
 
 
-# ---------------------------------------------------------------- board
+# ---------------------------------------------------------------- board & panel
 def draw_board(surface, fonts, board, mover, targets, selected):
-    frame = pygame.Rect(BOARD_X, BOARD_Y, BOARD_W, BOARD_H)
-    pygame.draw.rect(surface, FRAME, frame, border_radius=16)
-    pygame.draw.rect(surface, FELT, frame.inflate(-12, -12), border_radius=10)
-    pygame.draw.rect(surface, BAR_COLOUR, BAR_RECT)
+    frame = pygame.Rect(LAYOUT.board_x, LAYOUT.board_y, LAYOUT.board_w, LAYOUT.board_h)
+    pygame.draw.rect(surface, PALETTE.frame, frame, border_radius=16)
+    pygame.draw.rect(surface, PALETTE.felt, frame.inflate(-12, -12), border_radius=10)
+    pygame.draw.rect(surface, PALETTE.bar, LAYOUT.bar_rect)
 
     for index in range(24):
         rect = point_rect(index)
         top = column_of(index)[1]
-        colour = POINT_A if index % 2 == 0 else POINT_B
-        if top:
-            points = [(rect.left, rect.top), (rect.right, rect.top), (rect.centerx, rect.bottom)]
-        else:
-            points = [(rect.left, rect.bottom), (rect.right, rect.bottom), (rect.centerx, rect.top)]
+        colour = PALETTE.point_a if index % 2 == 0 else PALETTE.point_b
+        points = (
+            [(rect.left, rect.top), (rect.right, rect.top), (rect.centerx, rect.bottom)]
+            if top
+            else [(rect.left, rect.bottom), (rect.right, rect.bottom), (rect.centerx, rect.top)]
+        )
         pygame.draw.polygon(surface, colour, points)
 
         value = board.board[index]
         draw_stack(surface, fonts, rect, top, value)
 
         if index in targets:
-            # A hit lands on the single enemy checker; otherwise the new checker goes on top
             slot = 0 if value * mover < 0 else min(abs(value), MAX_SHOWN - 1)
             draw_ring(surface, slot_center(rect, top, slot))
         elif selected == index:
             draw_ring(surface, slot_center(rect, top, min(abs(value), MAX_SHOWN) - 1))
 
-        number = fonts.small.render(str(index + 1), True, MUTED)
         number_y = rect.top - 10 if top else rect.bottom + 10
-        surface.blit(number, number.get_rect(center=(rect.centerx, number_y)))
+        draw_label(surface, fonts.small, str(index + 1), (rect.centerx, number_y), PALETTE.muted, center=True)
 
-    draw_stack(surface, fonts, pygame.Rect(BAR_X, TOP, BAR_W, POINT_H), True, board.bar[1])
-    draw_stack(surface, fonts, pygame.Rect(BAR_X, BOTTOM_TOP, BAR_W, POINT_H), False, -board.bar[-1])
+    draw_stack(surface, fonts, pygame.Rect(LAYOUT.bar_x, LAYOUT.top, LAYOUT.bar_w, LAYOUT.point_h), True, board.bar[1])
+    draw_stack(surface, fonts, pygame.Rect(LAYOUT.bar_x, LAYOUT.bottom_top, LAYOUT.bar_w, LAYOUT.point_h), False, -board.bar[-1])
     if selected == "bar":
-        pygame.draw.rect(surface, GOLD, BAR_RECT, 3, border_radius=8)
+        pygame.draw.rect(surface, PALETTE.gold, LAYOUT.bar_rect, 3, border_radius=8)
 
 
-# ---------------------------------------------------------------- side panel
 def draw_button(surface, fonts, rect, label, enabled):
     hovered = rect.collidepoint(pygame.mouse.get_pos())
-    if not enabled:
-        colour = BUTTON_OFF
-    else:
-        colour = BUTTON_HOVER if hovered else BUTTON
+    colour = PALETTE.button_off if not enabled else (PALETTE.button_hover if hovered else PALETTE.button)
     pygame.draw.rect(surface, colour, rect, border_radius=10)
-    text = fonts.body.render(label, True, TEXT if enabled else MUTED)
-    surface.blit(text, text.get_rect(center=rect.center))
+    draw_label(surface, fonts.body, label, rect.center, PALETTE.text if enabled else PALETTE.muted, center=True)
 
 
 def draw_card(surface, fonts, sign, rect, board, is_turn):
-    pygame.draw.rect(surface, CARD, rect, border_radius=12)
-    if is_turn:
-        pygame.draw.rect(surface, GOLD, rect, 2, border_radius=12)
+    draw_panel_box(surface, rect, PALETTE.gold if is_turn else None)
     draw_checker(surface, (rect.x + 30, rect.centery), sign, radius=13)
     name = "Player 1" if sign == 1 else "Player 2"
-    surface.blit(fonts.body_bold.render(name, True, TEXT), (rect.x + 56, rect.y + 14))
     detail = f"Off {board.borne_off[sign]}/15   Pips {pip_count(board, sign)}"
-    surface.blit(fonts.small.render(detail, True, MUTED), (rect.x + 56, rect.y + 40))
+    draw_label(surface, fonts.body_bold, name, (rect.x + 56, rect.y + 14))
+    draw_label(surface, fonts.small, detail, (rect.x + 56, rect.y + 40), PALETTE.muted)
 
 
 def draw_dice(surface, fonts, rolled, remaining):
     size, gap = 44, 6
     if not rolled:
-        surface.blit(fonts.small.render("Press R to roll", True, MUTED), (PANEL_X, DICE_Y + 26))
+        draw_label(surface, fonts.small, "Press R to roll", (LAYOUT.panel_x, LAYOUT.dice_y + 26), PALETTE.muted)
         return
-    states = dice_active(rolled, remaining)
-    for n, (die, active) in enumerate(zip(rolled, states)):
-        rect = pygame.Rect(PANEL_X + n * (size + gap), DICE_Y + 22, size, size)
-        pygame.draw.rect(surface, DIE_BG if active else DIE_DIM, rect, border_radius=9)
+    for n, (die, active) in enumerate(zip(rolled, dice_active(rolled, remaining))):
+        rect = pygame.Rect(LAYOUT.panel_x + n * (size + gap), LAYOUT.dice_y + 22, size, size)
+        pygame.draw.rect(surface, PALETTE.die_bg if active else PALETTE.die_dim, rect, border_radius=9)
         for gx, gy in PIPS[die]:
             centre = (rect.x + rect.w * gx // 4, rect.y + rect.h * gy // 4)
-            pygame.draw.circle(surface, DIE_PIP, centre, 4)
+            pygame.draw.circle(surface, PALETTE.die_pip, centre, 4)
 
 
 # ---------------------------------------------------------------- game controller
 class BackgammonUI:
     def __init__(self):
-        self.game = bg.GameState(board=bg.initialize_board())
-        self.turns = []        # legal turns for this roll (lists of Move)
-        self.chosen = []       # moves picked so far this turn
-        self.work = None       # board after the chosen moves (display only)
-        self.selected = None   # 'bar' or a point index
-        self.message = "Press R or click Roll to start."
-        first, dice = bg.opening_roll()
+        self.game = GameState(board=initialize_board())
+        self.turns = []
+        self.chosen = []
+        self.work = None
+        self.selected = None
+        first, dice = opening_roll()
         self.game.current_player = first
         self.game.dice = dice
-        self.turns = bg.legal_turns(self.game)
+        self.turns = legal_turns(self.game)
         self.work = self.game.clone()
         p1_die, p2_die = dice
         starter = "Player 1" if first == 1 else "Player 2"
-        self.message = (f"Opening roll: Player 1 rolled {p1_die}, Player 2 rolled {p2_die}. "
-                        f"{starter} starts and plays both dice.")
+        self.message = (
+            f"Opening roll: Player 1 rolled {p1_die}, Player 2 rolled {p2_die}. "
+            f"{starter} starts and plays both dice."
+        )
 
-    # --- state helpers
     def winner(self):
-        return bg.get_winner(self.game)
+        return get_winner(self.game)
 
     def board(self):
         return self.work if self.work is not None else self.game
@@ -292,23 +296,23 @@ class BackgammonUI:
     def can_undo(self):
         return bool(self.chosen)
 
-    # --- actions
     def roll(self):
         if not self.can_roll():
             return
-        bg.start_turn(self.game)
-        self.turns = bg.legal_turns(self.game)
+        start_turn(self.game)
+        self.turns = legal_turns(self.game)
         self.chosen = []
         self.selected = None
         self.work = self.game.clone()
-        if self.can_pass():
-            self.message = "No legal moves with these dice. Pass to continue."
-        else:
-            self.message = "Click a checker, then where it goes."
+        self.message = (
+            "No legal moves with these dice. Pass to continue."
+            if self.can_pass()
+            else "Click a checker, then where it goes."
+        )
 
     def pass_turn(self):
         if self.can_pass():
-            bg.apply_turn(self.game, [])
+            apply_turn(self.game, [])
             self.after_turn()
 
     def undo(self):
@@ -317,17 +321,14 @@ class BackgammonUI:
         self.chosen.pop()
         self.work = self.game.clone()
         for move in self.chosen:
-            bg.apply_unchecked(self.work, move, self.game.current_player)
+            apply_unchecked(self.work, move, self.game.current_player)
         self.selected = None
         self.message = "Move undone."
 
     def button(self, name):
-        if name == "roll":
-            self.roll()
-        elif name == "pass":
-            self.pass_turn()
-        elif name == "undo":
-            self.undo()
+        actions = {"roll": self.roll, "pass": self.pass_turn, "undo": self.undo}
+        if name in actions:
+            actions[name]()
 
     def on_click(self, target):
         if not self.turns or self.can_pass():
@@ -351,30 +352,29 @@ class BackgammonUI:
             self.message = "No legal move from there."
 
     def apply_move(self, move):
-        bg.apply_unchecked(self.work, move, self.game.current_player)
+        apply_unchecked(self.work, move, self.game.current_player)
         self.chosen.append(move)
         self.selected = None
         if len(self.chosen) == len(self.turns[0]):
-            bg.apply_turn(self.game, self.chosen)   # validated against the real game
+            apply_turn(self.game, self.chosen)
             self.after_turn()
         else:
             self.message = "Choose the next move."
 
     def after_turn(self):
-          self.turns = []
-          self.chosen = []
-          self.work = None
-          self.selected = None
-          result = bg.get_game_result(self.game)
-          if result is None:
-              self.message = "Turn finished. Press R to roll."
-          else:
-              name = "Player 1" if result["winner"] == 1 else "Player 2"
-              self.message = f"{name} wins {result['type']}, {result['points']} point(s)."
+        self.turns = []
+        self.chosen = []
+        self.work = None
+        self.selected = None
+        result = get_game_result(self.game)
+        if result is None:
+            self.message = "Turn finished. Press R to roll."
+        else:
+            name = "Player 1" if result["winner"] == 1 else "Player 2"
+            self.message = f"{name} wins {result['type']}, {result['points']} point(s)."
 
-    # --- drawing
     def draw(self, surface, fonts):
-        surface.fill(BG)
+        surface.fill(PALETTE.bg)
         board = self.board()
         targets = set()
         if self.selected is not None:
@@ -383,97 +383,50 @@ class BackgammonUI:
 
         draw_board(surface, fonts, board, self.game.current_player, targets, self.selected)
         if None in targets:
-            pygame.draw.rect(surface, GOLD, OFF_RECT, 3, border_radius=12)
+            pygame.draw.rect(surface, PALETTE.gold, LAYOUT.off_rect, 3, border_radius=12)
 
-        surface.blit(fonts.title.render("Backgammon", True, TEXT), (PANEL_X, 28))
-        for sign, rect in CARD_RECTS.items():
+        draw_label(surface, fonts.title, "Backgammon", (LAYOUT.panel_x, 28))
+        for sign, rect in LAYOUT.card_rects.items():
             draw_card(surface, fonts, sign, rect, board, self.game.current_player == sign)
 
-        pygame.draw.rect(surface, CARD, OFF_RECT, border_radius=12)
+        draw_panel_box(surface, LAYOUT.off_rect, PALETTE.gold if None in targets else None)
         label = "Click to bear off" if None in targets else "Bear off"
-        surface.blit(fonts.body.render(label, True, TEXT), (PANEL_X + 14, OFF_RECT.y + 10))
-        surface.blit(fonts.small.render(
-            f"X {board.borne_off[1]}   O {board.borne_off[-1]}", True, MUTED),
-            (PANEL_X + 14, OFF_RECT.y + 36))
+        draw_label(surface, fonts.body, label, (LAYOUT.panel_x + 14, LAYOUT.off_rect.y + 10))
+        draw_label(
+            surface,
+            fonts.small,
+            f"X {board.borne_off[1]}   O {board.borne_off[-1]}",
+            (LAYOUT.panel_x + 14, LAYOUT.off_rect.y + 36),
+            PALETTE.muted,
+        )
 
-        surface.blit(fonts.small.render("Dice", True, MUTED), (PANEL_X, DICE_Y))
+        draw_label(surface, fonts.small, "Dice", (LAYOUT.panel_x, LAYOUT.dice_y), PALETTE.muted)
         draw_dice(surface, fonts, self.game.dice, board.dice)
 
-        draw_button(surface, fonts, BUTTON_RECTS["roll"], "Roll  (R)", self.can_roll())
-        draw_button(surface, fonts, BUTTON_RECTS["pass"], "Pass  (P)", self.can_pass())
-        draw_button(surface, fonts, BUTTON_RECTS["undo"], "Undo  (U)", self.can_undo())
+        draw_button(surface, fonts, LAYOUT.button_rects["roll"], "Roll  (R)", self.can_roll())
+        draw_button(surface, fonts, LAYOUT.button_rects["pass"], "Pass  (P)", self.can_pass())
+        draw_button(surface, fonts, LAYOUT.button_rects["undo"], "Undo  (U)", self.can_undo())
 
-        pygame.draw.rect(surface, CARD, MESSAGE_RECT, border_radius=12)
-        for n, line in enumerate(wrap(self.message, fonts.small, MESSAGE_RECT.w - 20)[:3]):
-            surface.blit(fonts.small.render(line, True, TEXT), (MESSAGE_RECT.x + 10, MESSAGE_RECT.y + 10 + n * 18))
+        draw_panel_box(surface, LAYOUT.message_rect)
+        for n, line in enumerate(wrap(self.message, fonts.small, LAYOUT.message_rect.w - 20)[:3]):
+            draw_label(surface, fonts.small, line, (LAYOUT.message_rect.x + 10, LAYOUT.message_rect.y + 10 + n * 18))
 
         hint = "Click a checker, then its destination   -   R roll   P pass   U undo   Esc quit"
-        surface.blit(fonts.small.render(hint, True, MUTED), (MARGIN, HEIGHT - 26))
+        draw_label(surface, fonts.small, hint, (LAYOUT.margin, LAYOUT.height - 26), PALETTE.muted)
 
         if self.winner() is not None:
             self.draw_winner(surface, fonts)
 
     def draw_winner(self, surface, fonts):
-          result = bg.get_game_result(self.game)
-          if result is None:
-              return
-          veil = pygame.Surface((BOARD_W, BOARD_H), pygame.SRCALPHA)
-          veil.fill((0, 0, 0, 170))
-          surface.blit(veil, (BOARD_X, BOARD_Y))
-          name = "Player 1" if result["winner"] == 1 else "Player 2"
-          title = fonts.title.render(f"{name} wins!", True, GOLD)
-          surface.blit(title, title.get_rect(center=(BOARD_X + BOARD_W // 2, BOARD_Y + BOARD_H // 2 - 14)))
-          detail = fonts.body.render(f"{result['type']}  -  {result['points']} point(s).  Press Esc to quit.", True, TEXT)
-          surface.blit(detail, detail.get_rect(center=(BOARD_X + BOARD_W // 2, BOARD_Y + BOARD_H // 2 + 20)))
-
-
-def load_fonts():
-    return SimpleNamespace(
-        title=pygame.font.SysFont("helvetica,arial", 26, bold=True),
-        body=pygame.font.SysFont("helvetica,arial", 18),
-        body_bold=pygame.font.SysFont("helvetica,arial", 18, bold=True),
-        small=pygame.font.SysFont("helvetica,arial", 14),
-    )
-
-
-def main():
-    pygame.init()
-    screen = pygame.display.set_mode((WIDTH, HEIGHT))
-    pygame.display.set_caption("Backgammon")
-    fonts = load_fonts()
-    ui = BackgammonUI()
-    clock = pygame.time.Clock()
-
-    running = True
-    while running:
-        for event in pygame.event.get():
-            if event.type == pygame.QUIT:
-                running = False
-            elif event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_ESCAPE:
-                    running = False
-                elif event.key == pygame.K_r:
-                    ui.button("roll")
-                elif event.key == pygame.K_p:
-                    ui.button("pass")
-                elif event.key == pygame.K_u:
-                    ui.button("undo")
-            elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                for name, rect in BUTTON_RECTS.items():
-                    if rect.collidepoint(event.pos):
-                        ui.button(name)
-                        break
-                else:
-                    target = target_at(event.pos)
-                    if target is not None:
-                        ui.on_click(target)
-
-        ui.draw(screen, fonts)
-        pygame.display.flip()
-        clock.tick(30)
-
-    pygame.quit()
-
-
-if __name__ == "__main__":
-    main()
+        result = get_game_result(self.game)
+        if result is None:
+            return
+        veil = pygame.Surface((LAYOUT.board_w, LAYOUT.board_h), pygame.SRCALPHA)
+        veil.fill((0, 0, 0, 170))
+        surface.blit(veil, (LAYOUT.board_x, LAYOUT.board_y))
+        cx = LAYOUT.board_x + LAYOUT.board_w // 2
+        cy = LAYOUT.board_y + LAYOUT.board_h // 2
+        name = "Player 1" if result["winner"] == 1 else "Player 2"
+        draw_label(surface, fonts.title, f"{name} wins!", (cx, cy - 14), PALETTE.gold, center=True)
+        detail = f"{result['type']}  -  {result['points']} point(s).  Press Esc to quit."
+        draw_label(surface, fonts.body, detail, (cx, cy + 20), PALETTE.text, center=True)
