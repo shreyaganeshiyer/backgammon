@@ -1,6 +1,14 @@
+import os
 from types import SimpleNamespace
 import pygame
-from UI import BackgammonUI, LAYOUT, target_at
+from controller import GameController
+from ui import LAYOUT, draw_game, target_at
+
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
 
 KEY_ACTIONS = {
     pygame.K_r: "roll",
@@ -18,37 +26,52 @@ def load_fonts():
     )
 
 
+def handle_event(event, ctrl):
+    """Return False if the game loop should exit, otherwise True."""
+    if event.type == pygame.QUIT:
+        return False
+
+    if event.type == pygame.KEYDOWN:
+        if event.key == pygame.K_ESCAPE:
+            return False
+        if event.key in KEY_ACTIONS:
+            ctrl.button(KEY_ACTIONS[event.key])
+
+    elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+        for name, rect in LAYOUT.button_rects.items():
+            if rect.collidepoint(event.pos):
+                ctrl.button(name)
+                return True
+
+        target = target_at(event.pos)
+        if target is not None:
+            ctrl.on_click(target)
+
+    return True
+
+
 def run_game():
+    width = int(os.getenv("WINDOW_WIDTH", LAYOUT.width))
+    height = int(os.getenv("WINDOW_HEIGHT", LAYOUT.height))
+    fps = int(os.getenv("FPS", 30))
+
     pygame.init()
-    screen = pygame.display.set_mode((LAYOUT.width, LAYOUT.height))
+    screen = pygame.display.set_mode((width, height))
     pygame.display.set_caption("Backgammon")
     fonts = load_fonts()
-    ui = BackgammonUI()
+    ctrl = GameController()
     clock = pygame.time.Clock()
 
     running = True
     while running:
         for event in pygame.event.get():
-            if event.type == pygame.QUIT:
-                running = False
-            elif event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_ESCAPE:
-                    running = False
-                elif event.key in KEY_ACTIONS:
-                    ui.button(KEY_ACTIONS[event.key])
-            elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                for name, rect in LAYOUT.button_rects.items():
-                    if rect.collidepoint(event.pos):
-                        ui.button(name)
-                        break
-                else:
-                    target = target_at(event.pos)
-                    if target is not None:
-                        ui.on_click(target)
+            running = handle_event(event, ctrl)
+            if not running:
+                break
 
-        ui.draw(screen, fonts)
+        draw_game(screen, fonts, ctrl)
         pygame.display.flip()
-        clock.tick(30)
+        clock.tick(fps)
 
     pygame.quit()
 

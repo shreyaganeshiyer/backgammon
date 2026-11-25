@@ -16,11 +16,6 @@ class GameState:
     borne_off: dict = field(default_factory=lambda: {1: 0, -1: 0})
     current_player: int = 1
     dice: list = field(default_factory=list)
-    cube_value: int = 1
-    cube_owner: Optional[int] = None
-    double_pending_by: Optional[int] = None
-    winner_override: Optional[int] = None
-
     def clone(self):
         return copy.deepcopy(self)
 
@@ -66,7 +61,10 @@ def validate_state(game):
         total = board_count + game.bar[player] + game.borne_off[player]
         if total != 15:
             return False
-
+        
+    if len(game.dice) not in (0, 2, 4):
+        return False
+    
     for die in game.dice:
         if not 1 <= die <= 6:
             return False

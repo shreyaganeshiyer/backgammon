@@ -1,6 +1,4 @@
 def get_winner(game):
-    if game.winner_override is not None:
-        return game.winner_override
     for player in (1, -1):
         if game.borne_off[player] == 15:
             return player
@@ -12,14 +10,6 @@ def get_game_result(game):
     if winner is None:
         return None
     loser = -winner
-
-    if game.winner_override is not None:
-        return {
-            "winner": winner,
-            "loser": loser,
-            "type": "Drop",
-            "points": game.cube_value,
-        }
 
     multiplier = 1
     result_type = "Single"
@@ -41,5 +31,5 @@ def get_game_result(game):
         "winner": winner,
         "loser": loser,
         "type": result_type,
-        "points": multiplier * game.cube_value,
+        "points": multiplier,
     }
