@@ -15,7 +15,7 @@ def draw_winner(surface, fonts, game):
     surface.blit(veil, (LAYOUT.board_x, LAYOUT.board_y))
     cx = LAYOUT.board_x + LAYOUT.board_w // 2
     cy = LAYOUT.board_y + LAYOUT.board_h // 2
-    name = "Player 1" if result["winner"] == 1 else "Player 2"
+    name = "Player 1" if result["winner"] == 1 else "AI"
     draw_label(surface, fonts.title, f"{name} wins!", (cx, cy - 14), PALETTE.gold, center=True)
     detail = f"{result['type']}  -  {result['points']} point(s).  Press Esc to quit."
     draw_label(surface, fonts.body, detail, (cx, cy + 20), PALETTE.text, center=True)

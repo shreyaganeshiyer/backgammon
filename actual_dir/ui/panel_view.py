@@ -34,7 +34,7 @@ def draw_button(surface, fonts, rect, label, enabled):
 def draw_card(surface, fonts, sign, rect, board, is_turn):
     draw_panel_box(surface, rect, PALETTE.gold if is_turn else None)
     draw_checker(surface, (rect.x + 36, rect.centery), sign, radius=15)
-    name = "Player 1" if sign == 1 else "Player 2"
+    name = "Player 1" if sign == 1 else "AI"
     detail = f"Off {board.borne_off[sign]}/15   Pips {pip_count(board, sign)}"
     draw_label(surface, fonts.body_bold, name, (rect.x + 68, rect.y + 16))
     draw_label(surface, fonts.small, detail, (rect.x + 68, rect.y + 46), PALETTE.muted)
