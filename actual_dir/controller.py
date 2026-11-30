@@ -9,11 +9,12 @@ from ai import choose_turn
 
 class GameController:
     # AI animation timings (milliseconds)
-    AI_DICE_DELAY = 3000
-    AI_MOVE_DELAY = 4000
+    AI_DICE_DELAY = 1200
+    AI_MOVE_DELAY = 900
 
-    def __init__(self, rng=None, human_player=1, vs_ai=True):
+    def __init__(self, rng=None, human_player=1, vs_ai=True, ai_level=1):
         self.rng = rng if rng is not None else random.Random()
+        self.ai_level = ai_level
 
         self.vs_ai = vs_ai
         self.human_player = human_player
@@ -156,11 +157,45 @@ class GameController:
         self.selected = None
         self.message = "Move undone."
 
+        def new_game(self):
+            self.__init__(self.rng, self.human_player, self.vs_ai, self.ai_level)
+
+    def toggle_level(self):
+        self.ai_level = 2 if self.ai_level == 1 else 1
+
+    def level_name(self):
+        return "Standard" if self.ai_level == 1 else "Lookahead"
+
+    @staticmethod
+    def describe(move):
+        src = "bar" if move.start is None else f"point {move.start + 1}"
+        dst = "off" if move.end is None else f"point {move.end + 1}"
+        return f"{src} to {dst}"
+
+    
+    #button handler improved to handle level change
+    def new_game(self):
+        self.__init__(self.rng, self.human_player, self.vs_ai, self.ai_level)
+
+    def toggle_level(self):
+        self.ai_level = 2 if self.ai_level == 1 else 1
+
+    def level_name(self):
+        return "Standard" if self.ai_level == 1 else "Lookahead"
+
+    @staticmethod
+    def describe(move):
+        src = "bar" if move.start is None else f"point {move.start + 1}"
+        dst = "off" if move.end is None else f"point {move.end + 1}"
+        return f"{src} to {dst}"
+
     def button(self, name):
         actions = {
             "roll": self.roll,
             "pass": self.pass_turn,
-            "undo": self.undo
+            "undo": self.undo,
+            "new": self.new_game,
+            "level": self.toggle_level,
         }
 
         if name in actions:
@@ -243,11 +278,12 @@ class GameController:
             self.message = "AI rolled. No legal moves — passing soon."
             return
 
-        # Calculate the complete turn, but don't execute it yet.
+        # AI chooses its best turn and queues the moves for animation.
         best_turn = choose_turn(
             self.game,
             self.ai_player,
-            self.rng
+            self.rng,
+            self.ai_level
         )
 
         self.ai_move_queue = list(best_turn)
@@ -292,8 +328,9 @@ class GameController:
 
         self.chosen.append(move)
 
+        #message updated to show the move made by AI
         self.message = (
-            f"AI moved from {move.start} to {move.end} "
+            f"AI moved {self.describe(move)} "
             f"using die {move.die}."
         )
 

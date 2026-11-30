@@ -17,7 +17,7 @@ def draw_winner(surface, fonts, game):
     cy = LAYOUT.board_y + LAYOUT.board_h // 2
     name = "Player 1" if result["winner"] == 1 else "AI"
     draw_label(surface, fonts.title, f"{name} wins!", (cx, cy - 14), PALETTE.gold, center=True)
-    detail = f"{result['type']}  -  {result['points']} point(s).  Press Esc to quit."
+    detail = f"{result['type']}  -  {result['points']} point(s).  Press N for new game, D to change AI level, Esc to quit." #just added text
     draw_label(surface, fonts.body, detail, (cx, cy + 20), PALETTE.text, center=True)
 
 
@@ -30,7 +30,11 @@ def draw_game(surface, fonts, ctrl):
         start = None if ctrl.selected == "bar" else ctrl.selected
         targets = {m.end for m in ctrl.available() if m.start == start}
 
-    draw_board(surface, fonts, board, ctrl.game.current_player, targets, ctrl.selected)
+    moveable = set() #higlight moveable points for AI
+    if ctrl.is_human_turn() and ctrl.winner() is None:
+        moveable = {"bar" if m.start is None else m.start for m in ctrl.available()}
+
+    draw_board(surface, fonts, board, ctrl.game.current_player, targets, ctrl.selected, moveable)
     draw_bear_off(surface, fonts, board, targets)
     draw_message_box(surface, fonts, ctrl.message)
 
@@ -44,6 +48,13 @@ def draw_game(surface, fonts, ctrl):
     draw_button(surface, fonts, LAYOUT.button_rects["roll"], "Roll  (R)", ctrl.can_roll())
     draw_button(surface, fonts, LAYOUT.button_rects["pass"], "Pass  (P)", ctrl.can_pass())
     draw_button(surface, fonts, LAYOUT.button_rects["undo"], "Undo  (U)", ctrl.can_undo())
+
+    #added this!
+
+    draw_label(surface, fonts.small, f"AI level: {ctrl.level_name()}  (D to change)",
+               (LAYOUT.panel_x, 566), PALETTE.muted)
+    draw_label(surface, fonts.small, "New game  (N)   Quit  (Esc)",
+               (LAYOUT.panel_x, 590), PALETTE.muted)
 
     if ctrl.winner() is not None:
         draw_winner(surface, fonts, ctrl.game)

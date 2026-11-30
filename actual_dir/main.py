@@ -18,6 +18,8 @@ KEY_ACTIONS = {
     pygame.K_r: "roll",
     pygame.K_p: "pass",
     pygame.K_u: "undo",
+    pygame.K_n: "new",
+    pygame.K_d: "level",
 }
 
 

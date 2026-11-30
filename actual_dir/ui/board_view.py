@@ -45,8 +45,8 @@ def draw_stack(surface, fonts, rect, top, value):
 def draw_ring(surface, center, colour=PALETTE.ring_target):
     pygame.draw.circle(surface, colour, center, LAYOUT.checker_r + 3, 3)
 
-
-def draw_board(surface, fonts, board, mover, targets, selected):
+#added highlighting of moveable points for AI
+def draw_board(surface, fonts, board, mover, targets, selected,moveable=()):
     frame = pygame.Rect(LAYOUT.board_x, LAYOUT.board_y, LAYOUT.board_w, LAYOUT.board_h)
     pygame.draw.rect(surface, PALETTE.frame, frame, border_radius=16)
     pygame.draw.rect(surface, PALETTE.felt, frame.inflate(-12, -12), border_radius=10)
@@ -72,6 +72,9 @@ def draw_board(surface, fonts, board, mover, targets, selected):
         elif selected == index and value != 0:
             slot = min(abs(value), MAX_SHOWN) - 1
             draw_ring(surface, slot_center(rect, top, slot), PALETTE.ring_selected)
+        elif index in moveable: #added this for highlight
+            slot=min(abs(value), MAX_SHOWN) - 1
+            draw_ring(surface, slot_center(rect, top, slot), PALETTE.gold)    
 
         number_y = rect.top - 10 if top else rect.bottom + 10
         draw_label(
@@ -85,6 +88,8 @@ def draw_board(surface, fonts, board, mover, targets, selected):
 
     if selected == "bar":
         pygame.draw.rect(surface, PALETTE.ring_selected, LAYOUT.bar_rect, 3, border_radius=8)
+    elif "bar" in moveable:  #highlight bar if moveable
+        pygame.draw.rect(surface, PALETTE.gold, LAYOUT.bar_rect, 3, border_radius=8)   
 
     top_y = LAYOUT.board_y - 16
     bottom_y = LAYOUT.board_y + LAYOUT.board_h + 15

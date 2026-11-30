@@ -1,5 +1,6 @@
 import random
 from rules import legal_turns, apply_unchecked
+from scoring import get_winner
 
 
 # ============================================================
@@ -243,63 +244,120 @@ def evaluate_position(game, player):
 
 
 # ============================================================
+# LEVEL 2 - EXPECTIMINIMAX (2-ply with dice probabilities)
+# ============================================================
+
+ROLLS = [
+    ((a, b), 1 if a == b else 2)
+    for a in range(1, 7)
+    for b in range(a, 7)
+]
+
+SEARCH_WIDTH = 6   # best heuristic turns that get the deeper search
+_TABLE = {}        # transposition table
+
+
+def _dice_for(a, b):
+    return [a, a, a, a] if a == b else [a, b]
+
+
+def position_key(game):
+    return (
+        tuple(game.board),
+        game.bar[1], game.bar[-1],
+        game.borne_off[1], game.borne_off[-1],
+        game.current_player,
+    )
+
+
+def expected_value(game, player):
+    """Opponent picks the reply worst for `player`; average over 21 rolls."""
+    if get_winner(game) is not None:
+        return evaluate_position(game, player)
+
+    key = (position_key(game), player)
+    if key in _TABLE:
+        return _TABLE[key]
+
+    opponent = -player
+    total = 0.0
+
+    for (a, b), weight in ROLLS:
+        state = game.clone()
+        state.current_player = opponent
+        state.dice = _dice_for(a, b)
+
+        worst = float("inf")
+        seen = set()
+
+        for turn in legal_turns(state, opponent):
+            reply = state.clone()
+            for move in turn:
+                apply_unchecked(reply, move, opponent)
+
+            rkey = position_key(reply)
+            if rkey in seen:
+                continue
+            seen.add(rkey)
+
+            worst = min(worst, evaluate_position(reply, player))
+
+        total += weight * worst
+
+    value = total / 36.0
+
+    if len(_TABLE) > 50000:
+        _TABLE.clear()
+    _TABLE[key] = value
+    return value
+
+
+# ============================================================
 # AI MOVE SELECTION
 # ============================================================
 
-def choose_turn(game, player=None, rng=None):
-    """
-    Find the best complete legal turn using heuristic evaluation.
-
-    Returns:
-        A list of Move objects representing the selected turn.
-
-    The original game state is never modified.
-    """
+def choose_turn(game, player=None, rng=None, level=2):
+    """level 1: heuristic only. level 2: heuristic shortlist + lookahead."""
 
     if player is None:
         player = game.current_player
-
     if player not in (1, -1):
         raise ValueError("Player must be 1 or -1.")
-
     if player != game.current_player:
         raise ValueError("It is not this player's turn.")
-
     if not game.dice:
         return []
-
     if game.borne_off[player] == 15 or game.borne_off[-player] == 15:
         return []
 
     possible_turns = legal_turns(game, player)
-
     if not possible_turns:
         return []
 
-    best_score = float("-inf")
-    best_turns = []
-
-    for turn in possible_turns:
-
-        # Never modify the actual game.
-        simulated = game.clone()
-
-        # Simulate the complete legal turn.
-        for move in turn:
-            apply_unchecked(simulated, move, player)
-
-        # Evaluate the resulting position.
-        score = evaluate_position(simulated, player)
-
-        if score > best_score:
-            best_score = score
-            best_turns = [turn]
-
-        elif score == best_score:
-            best_turns.append(turn)
-
-    # Randomize equally scoring moves to avoid repetitive play.
     if rng is None:
         rng = random.Random()
 
+    scored = {}
+    for turn in possible_turns:
+        simulated = game.clone()
+        for move in turn:
+            apply_unchecked(simulated, move, player)
+        key = position_key(simulated)
+        if key in scored:
+            continue
+        scored[key] = (evaluate_position(simulated, player), turn, simulated)
+
+    candidates = sorted(scored.values(), key=lambda item: -item[0])
+
+    if level >= 2 and len(candidates) > 1:
+        rescored = []
+        for heuristic, turn, simulated in candidates[:SEARCH_WIDTH]:
+            value = expected_value(simulated, player) + 0.1 * heuristic
+            rescored.append((value, turn))
+        best_value = max(v for v, _ in rescored)
+        best_turns = [t for v, t in rescored if v == best_value]
+        return list(rng.choice(best_turns))
+
+    best_score = candidates[0][0]
+    best_turns = [t for s, t, _ in candidates if s == best_score]
     return list(rng.choice(best_turns))
