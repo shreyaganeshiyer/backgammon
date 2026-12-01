@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pygame
 
 from controller import GameController
-from ui import LAYOUT, draw_game, target_at
+from ui import LAYOUT, draw_game, handle_click, target_at
 
 
 try:
@@ -46,6 +46,10 @@ def handle_event(event, ctrl):
             ctrl.button(KEY_ACTIONS[event.key])
 
     elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+
+        # Dropdown and New Game button get the click first.
+        if handle_click(event.pos, ctrl):
+            return True
 
         for name, rect in LAYOUT.button_rects.items():
             if rect.collidepoint(event.pos):

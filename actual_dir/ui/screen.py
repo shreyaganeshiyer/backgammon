@@ -2,6 +2,7 @@
 import pygame
 from scoring import get_game_result
 from .board_view import draw_bear_off, draw_board
+from .controls import draw_controls, draw_open_list
 from .panel_view import draw_button, draw_card, draw_dice, draw_message_box
 from .theme import LAYOUT, PALETTE, draw_label
 
@@ -17,7 +18,7 @@ def draw_winner(surface, fonts, game):
     cy = LAYOUT.board_y + LAYOUT.board_h // 2
     name = "Player 1" if result["winner"] == 1 else "AI"
     draw_label(surface, fonts.title, f"{name} wins!", (cx, cy - 14), PALETTE.gold, center=True)
-    detail = f"{result['type']}  -  {result['points']} point(s).  Press N for new game, D to change AI level, Esc to quit." #just added text
+    detail = f"{result['type']}  -  {result['points']} point(s).  Click New Game to play again, or Esc to quit."
     draw_label(surface, fonts.body, detail, (cx, cy + 20), PALETTE.text, center=True)
 
 
@@ -30,7 +31,7 @@ def draw_game(surface, fonts, ctrl):
         start = None if ctrl.selected == "bar" else ctrl.selected
         targets = {m.end for m in ctrl.available() if m.start == start}
 
-    moveable = set() #higlight moveable points for AI
+    moveable = set()  # highlight moveable points for the human
     if ctrl.is_human_turn() and ctrl.winner() is None:
         moveable = {"bar" if m.start is None else m.start for m in ctrl.available()}
 
@@ -49,12 +50,10 @@ def draw_game(surface, fonts, ctrl):
     draw_button(surface, fonts, LAYOUT.button_rects["pass"], "Pass  (P)", ctrl.can_pass())
     draw_button(surface, fonts, LAYOUT.button_rects["undo"], "Undo  (U)", ctrl.can_undo())
 
-    #added this!
-
-    draw_label(surface, fonts.small, f"AI level: {ctrl.level_name()}  (D to change)",
-               (LAYOUT.panel_x, 566), PALETTE.muted)
-    draw_label(surface, fonts.small, "New game  (N)   Quit  (Esc)",
-               (LAYOUT.panel_x, 590), PALETTE.muted)
+    draw_controls(surface, fonts, ctrl)  # New Game button + level dropdown box
+    draw_label(surface, fonts.small, "Quit  (Esc)", (LAYOUT.panel_x, 690), PALETTE.muted)
 
     if ctrl.winner() is not None:
         draw_winner(surface, fonts, ctrl.game)
+
+    draw_open_list(surface, fonts, ctrl)  # last, so the open list sits on top

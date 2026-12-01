@@ -1,6 +1,7 @@
 import random
 from rules import legal_turns, apply_unchecked
 from scoring import get_winner
+from bearoff import bearoff_term
 
 
 # ============================================================
@@ -173,18 +174,24 @@ def blot_threats(game, player):
 # ============================================================
 # POSITION EVALUATION
 # ============================================================
+def phase_progress(game):
+    """0.0 at the start of the game, 1.0 when all 30 checkers are off."""
+    return (game.borne_off[1] + game.borne_off[-1]) / 30.0
+
 
 def evaluate_side(game, player):
     """
     Evaluate a position from one player's perspective.
-
     Higher scores represent better positions.
+    Weights shift with game phase: early = structure, late = race.
     """
-
     score = 0.0
 
-    # 1. Pip count: fewer remaining pips is better.
-    score -= WEIGHTS["pip"] * pip_count(game, player)
+    progress = phase_progress(game)   # 0 early, 1 late
+    early = 1.0 - progress
+
+    # 1. Pip count: matters more as the race gets close.
+    score -= WEIGHTS["pip"] * (0.5 + progress) * pip_count(game, player)
 
     # 2. Checkers already borne off.
     score += WEIGHTS["borne_off"] * game.borne_off[player]
@@ -192,20 +199,19 @@ def evaluate_side(game, player):
     # 3. Checkers waiting on the bar.
     score -= WEIGHTS["bar"] * game.bar[player]
 
-    # 4. Made points.
-    score += WEIGHTS["made_point"] * count_made_points(game, player)
+    # 4. Made points: matter most early.
+    score += WEIGHTS["made_point"] * (0.5 + early) * count_made_points(game, player)
 
-    # 5. Strong home board.
-    score += WEIGHTS["home_point"] * count_home_points(game, player)
+    # 5. Strong home board: matters more late.
+    score += WEIGHTS["home_point"] * (0.5 + progress) * count_home_points(game, player)
 
     # 6. Defensive anchors.
     score += WEIGHTS["anchor"] * count_anchors(game, player)
 
-    # 7. Prime formation.
+    # 7. Prime formation: matters most early.
     prime_length = longest_prime(game, player)
-
     if prime_length >= 2:
-        score += WEIGHTS["prime"] * (prime_length - 1) ** 2
+        score += WEIGHTS["prime"] * (0.5 + early) * (prime_length - 1) ** 2
 
     # 8. Exposed blots.
     score -= WEIGHTS["blot"] * count_blots(game, player)
@@ -213,8 +219,10 @@ def evaluate_side(game, player):
     # 9. Vulnerability to direct hits.
     score -= 3.0 * blot_threats(game, player)
 
-    return score
+    # 10. Bearing-off efficiency.
+    score += bearoff_term(game, player)
 
+    return score
 
 def evaluate_position(game, player):
     """
@@ -235,10 +243,7 @@ def evaluate_position(game, player):
     opponent_score = evaluate_side(game, -player)
 
     # Reward hitting the opponent by putting checkers on the bar.
-    hit_bonus = (
-        WEIGHTS["hit"]
-        * game.bar[-player]
-    )
+    hit_bonus = (WEIGHTS["hit"]* game.bar[-player])
 
     return own_score - opponent_score + hit_bonus
 
@@ -275,6 +280,7 @@ def expected_value(game, player):
     if get_winner(game) is not None:
         return evaluate_position(game, player)
 
+    # player has already won!
     key = (position_key(game), player)
     if key in _TABLE:
         return _TABLE[key]
@@ -287,7 +293,8 @@ def expected_value(game, player):
         state.current_player = opponent
         state.dice = _dice_for(a, b)
 
-        worst = float("inf")
+        # changed this -- If the opponent has no legal moves for some roll - the loop never runs, means our current position itself is the worst for us 
+        worst = evaluate_position(state, player)
         seen = set()
 
         for turn in legal_turns(state, opponent):
@@ -306,9 +313,11 @@ def expected_value(game, player):
 
     value = total / 36.0
 
+    #adding to the cache table
     if len(_TABLE) > 50000:
         _TABLE.clear()
     _TABLE[key] = value
+
     return value
 
 
@@ -318,7 +327,6 @@ def expected_value(game, player):
 
 def choose_turn(game, player=None, rng=None, level=2):
     """level 1: heuristic only. level 2: heuristic shortlist + lookahead."""
-
     if player is None:
         player = game.current_player
     if player not in (1, -1):
@@ -342,6 +350,7 @@ def choose_turn(game, player=None, rng=None, level=2):
         simulated = game.clone()
         for move in turn:
             apply_unchecked(simulated, move, player)
+    
         key = position_key(simulated)
         if key in scored:
             continue
@@ -351,11 +360,14 @@ def choose_turn(game, player=None, rng=None, level=2):
 
     if level >= 2 and len(candidates) > 1:
         rescored = []
+
         for heuristic, turn, simulated in candidates[:SEARCH_WIDTH]:
             value = expected_value(simulated, player) + 0.1 * heuristic
             rescored.append((value, turn))
+
         best_value = max(v for v, _ in rescored)
         best_turns = [t for v, t in rescored if v == best_value]
+
         return list(rng.choice(best_turns))
 
     best_score = candidates[0][0]

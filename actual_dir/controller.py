@@ -9,8 +9,8 @@ from ai import choose_turn
 
 class GameController:
     # AI animation timings (milliseconds)
-    AI_DICE_DELAY = 1200
-    AI_MOVE_DELAY = 900
+    AI_DICE_DELAY = 4000
+    AI_MOVE_DELAY = 4000
 
     def __init__(self, rng=None, human_player=1, vs_ai=True, ai_level=1):
         self.rng = rng if rng is not None else random.Random()
@@ -156,23 +156,8 @@ class GameController:
 
         self.selected = None
         self.message = "Move undone."
-
-        def new_game(self):
-            self.__init__(self.rng, self.human_player, self.vs_ai, self.ai_level)
-
-    def toggle_level(self):
-        self.ai_level = 2 if self.ai_level == 1 else 1
-
-    def level_name(self):
-        return "Standard" if self.ai_level == 1 else "Lookahead"
-
-    @staticmethod
-    def describe(move):
-        src = "bar" if move.start is None else f"point {move.start + 1}"
-        dst = "off" if move.end is None else f"point {move.end + 1}"
-        return f"{src} to {dst}"
-
-    
+        
+    # the functions were repeated -- removed that!    
     #button handler improved to handle level change
     def new_game(self):
         self.__init__(self.rng, self.human_player, self.vs_ai, self.ai_level)
