@@ -1,3 +1,8 @@
+# Note
+skipping alpha-beta pruning - complicated for this game
+99 % things done ig
+only report pending!
+
 # Level 1 — Strong heuristic AI
 - Evaluate all legal complete turns.
 - Avoid vulnerable blots.
